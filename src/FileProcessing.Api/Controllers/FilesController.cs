@@ -96,4 +96,27 @@ public class FilesController(AppDbContext db, FileStorage storage) : ControllerB
             })
         });
     }
+
+    [HttpGet("{id:guid}/result")]
+    public async Task<IActionResult> DownloadResult(Guid id, [FromQuery] Guid? jobId, CancellationToken ct)
+    {
+        var query = db.Jobs
+            .Where(j => j.FileId == id && j.Status == JobStatus.Completed && j.ResultPath != null);
+
+        if (jobId.HasValue)
+            query = query.Where(j => j.Id == jobId.Value);
+
+        var job = await query
+            .OrderByDescending(j => j.CompletedAt)
+            .FirstOrDefaultAsync(ct);
+
+        if (job is null || string.IsNullOrEmpty(job.ResultPath))
+            return NotFound(new { error = "Chua co ket qua xu ly cho tep nay." });
+
+        if (!storage.Exists(job.ResultPath))
+            return NotFound(new { error = "Tep ket qua khong ton tai tren o dia." });
+
+        var stream = storage.OpenRead(job.ResultPath);
+        return File(stream, job.ResultContentType ?? "application/octet-stream", job.ResultName ?? "result");
+    }
 }

@@ -12,6 +12,7 @@ builder.Services.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(connStr));
 
 var storageRoot = builder.Configuration["Storage:RootPath"] ?? "../../storage";
 builder.Services.AddSingleton(new FileStorage(storageRoot));
+builder.Services.AddSingleton<FileProcessor>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
