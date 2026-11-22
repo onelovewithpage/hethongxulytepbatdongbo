@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FileProcessing.Api.Controllers;
 
+public record RegisterFileRequest(string OriginalName, string StoragePath, string? ContentType);
+
 [ApiController]
 [Route("files")]
 public class FilesController(AppDbContext db, FileStorage storage) : ControllerBase
@@ -29,6 +31,39 @@ public class FilesController(AppDbContext db, FileStorage storage) : ControllerB
                 : file.ContentType,
             SizeBytes = size,
             StoragePath = relPath
+        };
+
+        db.Files.Add(item);
+        await db.SaveChangesAsync(ct);
+
+        return Created($"/files/{item.Id}", new
+        {
+            item.Id,
+            item.OriginalName,
+            item.ContentType,
+            item.SizeBytes,
+            item.StoragePath,
+            item.CreatedAt
+        });
+    }
+
+    [HttpPost("register")]
+    public async Task<IActionResult> Register([FromBody] RegisterFileRequest req, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(req.OriginalName) || string.IsNullOrWhiteSpace(req.StoragePath))
+            return BadRequest(new { error = "Thieu ten tep hoac duong dan luu tru." });
+
+        if (!storage.Exists(req.StoragePath))
+            return NotFound(new { error = "Khong tim thay tep tai duong dan da dang ky." });
+
+        var info = new FileInfo(storage.ResolveFullPath(req.StoragePath));
+        var item = new FileItem
+        {
+            OriginalName = Path.GetFileName(req.OriginalName),
+            StoredName = info.Name,
+            ContentType = string.IsNullOrWhiteSpace(req.ContentType) ? "application/octet-stream" : req.ContentType,
+            SizeBytes = info.Length,
+            StoragePath = req.StoragePath.Replace('\\', '/')
         };
 
         db.Files.Add(item);
