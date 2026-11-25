@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
 using FileProcessing.Shared.Services;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ builder.Services.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(connStr));
 var storageRoot = builder.Configuration["Storage:RootPath"] ?? "../../storage";
 builder.Services.AddSingleton(new FileStorage(storageRoot));
 builder.Services.AddSingleton<FileProcessor>();
+builder.Services.AddSingleton<JobNotifier>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -30,10 +32,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors();
+app.UseWebSockets();
 app.UseSwagger();
 app.UseSwaggerUI();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.Map("/ws/jobs", async (HttpContext ctx, JobNotifier notifier, Guid? jobId) =>
+{
+    await notifier.HandleWebSocketAsync(ctx, jobId);
+});
 app.MapControllers();
 
 app.Run();

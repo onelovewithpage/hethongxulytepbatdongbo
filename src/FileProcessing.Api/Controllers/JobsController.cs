@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
 using FileProcessing.Shared.Models;
 using FileProcessing.Shared.Services;
@@ -18,7 +19,8 @@ public record CreateJobRequest(
 public class JobsController(
     AppDbContext db,
     FileStorage storage,
-    FileProcessor processor) : ControllerBase
+    FileProcessor processor,
+    JobNotifier notifier) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateJobRequest req, CancellationToken ct)
@@ -40,13 +42,21 @@ public class JobsController(
         db.Jobs.Add(job);
         await db.SaveChangesAsync(ct);
 
+        notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.created", job.Status.ToString(), 0, "Da tao job", null, DateTime.UtcNow));
+
         try
         {
             job.Status = JobStatus.Processing;
             job.StartedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
 
-            var result = await processor.ProcessAsync(file, job.OperationType, job.ParametersJson, null, ct);
+            notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.started", job.Status.ToString(), 10, "Dang xu ly tep", null, DateTime.UtcNow));
+
+            var result = await processor.ProcessAsync(file, job.OperationType, job.ParametersJson, (pct, msg) =>
+            {
+                notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.progress", "Processing", pct, msg, null, DateTime.UtcNow));
+                return Task.CompletedTask;
+            }, ct);
 
             job.Status = JobStatus.Completed;
             job.Progress = 100;
@@ -56,6 +66,9 @@ public class JobsController(
             job.ResultSizeBytes = result.SizeBytes;
             job.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
+
+            var resultUrl = $"/files/{job.FileId}/result?jobId={job.Id}";
+            notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.completed", job.Status.ToString(), 100, "Xu ly thanh cong", resultUrl, DateTime.UtcNow));
         }
         catch (Exception ex)
         {
@@ -63,6 +76,8 @@ public class JobsController(
             job.ErrorMessage = ex.Message;
             job.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
+
+            notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.failed", job.Status.ToString(), job.Progress, ex.Message, null, DateTime.UtcNow));
         }
 
         return Accepted($"/jobs/{job.Id}", ToDto(job, file.OriginalName));
