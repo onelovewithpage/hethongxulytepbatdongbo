@@ -41,6 +41,14 @@ app.Map("/ws/jobs", async (HttpContext ctx, JobNotifier notifier, Guid? jobId) =
 {
     await notifier.HandleWebSocketAsync(ctx, jobId);
 });
+app.MapGet("/jobs/{id:guid}/stream", async (HttpContext ctx, JobNotifier notifier, Guid id) =>
+{
+    await notifier.HandleSseAsync(ctx, id);
+});
+app.MapGet("/events/stream", async (HttpContext ctx, JobNotifier notifier) =>
+{
+    await notifier.HandleSseAsync(ctx, null);
+});
 app.MapControllers();
 
 app.Run();

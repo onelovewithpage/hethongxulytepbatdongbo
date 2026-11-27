@@ -96,4 +96,38 @@ public class JobNotifier
             await receiveTask;
         }
     }
+
+    public async Task HandleSseAsync(HttpContext ctx, Guid? filterJobId)
+    {
+        ctx.Response.Headers.ContentType = "text/event-stream";
+        ctx.Response.Headers.CacheControl = "no-cache";
+        ctx.Response.Headers.Connection = "keep-alive";
+
+        var (subId, reader) = Subscribe();
+        var ct = ctx.RequestAborted;
+
+        try
+        {
+            await ctx.Response.WriteAsync(": connected\n\n", ct);
+            await ctx.Response.Body.FlushAsync(ct);
+
+            await foreach (var msg in reader.ReadAllAsync(ct))
+            {
+                if (filterJobId.HasValue && msg.JobId != filterJobId.Value)
+                    continue;
+
+                var json = JsonSerializer.Serialize(msg, JsonOpt);
+                await ctx.Response.WriteAsync($"event: {msg.EventType}\ndata: {json}\n\n", ct);
+                await ctx.Response.Body.FlushAsync(ct);
+
+                if (filterJobId.HasValue && (msg.Status == "Completed" || msg.Status == "Failed"))
+                    break;
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            Unsubscribe(subId);
+        }
+    }
 }
