@@ -24,7 +24,7 @@ public class FilesController(AppDbContext db, FileStorage storage) : ControllerB
 
         var item = new FileItem
         {
-            OriginalName = Path.GetFileName(file.FileName),
+            OriginalName = System.IO.Path.GetFileName(file.FileName),
             StoredName = storedName,
             ContentType = string.IsNullOrWhiteSpace(file.ContentType)
                 ? "application/octet-stream"
@@ -59,7 +59,7 @@ public class FilesController(AppDbContext db, FileStorage storage) : ControllerB
         var info = new FileInfo(storage.ResolveFullPath(req.StoragePath));
         var item = new FileItem
         {
-            OriginalName = Path.GetFileName(req.OriginalName),
+            OriginalName = System.IO.Path.GetFileName(req.OriginalName),
             StoredName = info.Name,
             ContentType = string.IsNullOrWhiteSpace(req.ContentType) ? "application/octet-stream" : req.ContentType,
             SizeBytes = info.Length,

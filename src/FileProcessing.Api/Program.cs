@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FileProcessing.Api.GraphQL;
 using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
 using FileProcessing.Shared.Services;
@@ -18,6 +19,9 @@ builder.Services.AddSingleton<JobNotifier>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<JobQuery>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddCors(opt => opt.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
@@ -51,6 +55,7 @@ app.MapGet("/events/stream", async (HttpContext ctx, JobNotifier notifier) =>
 {
     await notifier.HandleSseAsync(ctx, null);
 });
+app.MapGraphQL();
 app.MapControllers();
 
 app.Run();
