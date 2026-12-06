@@ -139,3 +139,10 @@ public class JobMutation
         return job;
     }
 }
+
+public class JobSubscription
+{
+    [Subscribe]
+    [Topic(nameof(OnJobUpdated))]
+    public JobUpdateMessage OnJobUpdated([EventMessage] JobUpdateMessage update) => update;
+}

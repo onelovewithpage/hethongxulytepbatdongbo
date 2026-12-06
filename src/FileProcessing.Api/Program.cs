@@ -22,7 +22,9 @@ builder.Services.AddControllers()
 builder.Services
     .AddGraphQLServer()
     .AddQueryType<JobQuery>()
-    .AddMutationType<JobMutation>();
+    .AddMutationType<JobMutation>()
+    .AddSubscriptionType<JobSubscription>()
+    .AddInMemorySubscriptions();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddCors(opt => opt.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));

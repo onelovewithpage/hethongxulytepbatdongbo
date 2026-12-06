@@ -17,6 +17,7 @@
     <div class="px-3 text-light small d-flex align-items-center gap-3">
       <span id="wsStatus" class="badge text-bg-secondary">WS: Dang ket noi</span>
       <a href="/swagger" target="_blank" class="link-light text-decoration-none">Swagger</a>
+      <a href="/graphql" target="_blank" class="link-light text-decoration-none">GraphQL</a>
     </div>
   </header>
 
@@ -37,6 +38,11 @@
           <li class="nav-item">
             <a class="nav-link" href="#section-files">
               <i class="bi bi-folder2 me-1"></i> Tep da tai len
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="#section-graphql">
+              <i class="bi bi-braces me-1"></i> Truy van GraphQL
             </a>
           </li>
         </ul>
@@ -149,6 +155,20 @@
               </thead>
               <tbody id="filesTableBody"></tbody>
             </table>
+          </div>
+        </section>
+
+        <section id="section-graphql" class="mb-4">
+          <div class="card">
+            <div class="card-header fw-semibold">Thu truy van GraphQL (POST /graphql)</div>
+            <div class="card-body">
+              <textarea id="gqlInput" class="form-control form-control-sm font-monospace mb-2" rows="4">query {
+  jobStats { total pending processing completed failed }
+  jobs { id operationType executionMode status progress }
+}</textarea>
+              <button class="btn btn-sm btn-outline-dark mb-2" id="btnRunGql">Chay truy van</button>
+              <pre id="gqlOutput" class="bg-light border rounded p-2 small mb-0" style="max-height: 220px; overflow: auto;"></pre>
+            </div>
           </div>
         </section>
       </main>

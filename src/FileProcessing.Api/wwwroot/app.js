@@ -160,6 +160,21 @@ document.getElementById('btnRefresh').addEventListener('click', () => {
   loadJobs();
 });
 
+const btnRunGql = document.getElementById('btnRunGql');
+if (btnRunGql) {
+  btnRunGql.addEventListener('click', async () => {
+    const query = document.getElementById('gqlInput').value;
+    const output = document.getElementById('gqlOutput');
+    const res = await fetch('/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+    const data = await res.json();
+    output.textContent = JSON.stringify(data, null, 2);
+  });
+}
+
 function connectWebSocket() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}/ws/jobs`);
