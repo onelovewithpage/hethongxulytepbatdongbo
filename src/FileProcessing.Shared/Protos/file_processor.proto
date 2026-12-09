@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+option csharp_namespace = "FileProcessing.Shared.Grpc";
+
+package fileprocessing;
+
+service FileProcessorRpc {
+  rpc InspectFile (InspectRequest) returns (InspectReply);
+  rpc ProcessSync (ProcessRequest) returns (ProcessReply);
+  rpc WatchProgress (ProcessRequest) returns (stream ProgressReply);
+}
+
+message InspectRequest {
+  string storage_path = 1;
+}
+
+message InspectReply {
+  bool exists = 1;
+  int64 size_bytes = 2;
+  bool is_image = 3;
+  int32 width = 4;
+  int32 height = 5;
+  string format = 6;
+}
+
+message ProcessRequest {
+  string job_id = 1;
+}
+
+message ProcessReply {
+  bool success = 1;
+  string status = 2;
+  string result_name = 3;
+  string result_path = 4;
+  string error_message = 5;
+}
+
+message ProgressReply {
+  string job_id = 1;
+  string status = 2;
+  int32 progress = 3;
+  string message = 4;
+}
