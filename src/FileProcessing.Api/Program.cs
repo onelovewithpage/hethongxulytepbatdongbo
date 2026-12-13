@@ -2,7 +2,9 @@ using System.Text.Json.Serialization;
 using FileProcessing.Api.GraphQL;
 using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
+using FileProcessing.Shared.Grpc;
 using FileProcessing.Shared.Services;
+using Grpc.Net.Client;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +18,9 @@ var storageRoot = builder.Configuration["Storage:RootPath"] ?? "../../storage";
 builder.Services.AddSingleton(new FileStorage(storageRoot));
 builder.Services.AddSingleton<FileProcessor>();
 builder.Services.AddSingleton<JobNotifier>();
+
+var grpcAddr = builder.Configuration["Grpc:WorkerAddress"] ?? "http://localhost:5001";
+builder.Services.AddSingleton(_ => new FileProcessorRpc.FileProcessorRpcClient(GrpcChannel.ForAddress(grpcAddr)));
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

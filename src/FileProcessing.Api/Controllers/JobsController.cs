@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
+using FileProcessing.Shared.Grpc;
 using FileProcessing.Shared.Models;
 using FileProcessing.Shared.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +21,8 @@ public class JobsController(
     AppDbContext db,
     FileStorage storage,
     FileProcessor processor,
-    JobNotifier notifier) : ControllerBase
+    JobNotifier notifier,
+    FileProcessorRpc.FileProcessorRpcClient grpcClient) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateJobRequest req, CancellationToken ct)
@@ -44,6 +46,28 @@ public class JobsController(
 
         notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.created", job.Status.ToString(), 0, "Da tao job", null, DateTime.UtcNow));
 
+        if (job.ExecutionMode == ExecutionMode.SyncRpc)
+        {
+            try
+            {
+                await grpcClient.ProcessSyncAsync(new ProcessRequest { JobId = job.Id.ToString() }, cancellationToken: ct);
+                await db.Entry(job).ReloadAsync(ct);
+                var url = job.Status == JobStatus.Completed ? $"/files/{job.FileId}/result?jobId={job.Id}" : null;
+                notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, job.Status == JobStatus.Completed ? "job.completed" : "job.failed", job.Status.ToString(), job.Progress, job.ErrorMessage ?? "Xu ly SyncRpc xong", url, DateTime.UtcNow));
+                return Ok(ToDto(job, file.OriginalName));
+            }
+            catch
+            {
+                // Fallback xu ly cuc bo neu Worker gRPC chua chay
+            }
+        }
+
+        await ProcessLocallyAsync(job, file, ct);
+        return Accepted($"/jobs/{job.Id}", ToDto(job, file.OriginalName));
+    }
+
+    private async Task ProcessLocallyAsync(JobItem job, FileItem file, CancellationToken ct)
+    {
         try
         {
             job.Status = JobStatus.Processing;
@@ -79,8 +103,6 @@ public class JobsController(
 
             notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.failed", job.Status.ToString(), job.Progress, ex.Message, null, DateTime.UtcNow));
         }
-
-        return Accepted($"/jobs/{job.Id}", ToDto(job, file.OriginalName));
     }
 
     [HttpGet]

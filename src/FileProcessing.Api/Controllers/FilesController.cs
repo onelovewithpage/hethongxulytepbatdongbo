@@ -1,4 +1,5 @@
 using FileProcessing.Shared.Data;
+using FileProcessing.Shared.Grpc;
 using FileProcessing.Shared.Models;
 using FileProcessing.Shared.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,11 @@ public record RegisterFileRequest(string OriginalName, string StoragePath, strin
 
 [ApiController]
 [Route("files")]
-public class FilesController(AppDbContext db, FileStorage storage) : ControllerBase
+public class FilesController(
+    AppDbContext db,
+    FileStorage storage,
+    FileProcessor processor,
+    FileProcessorRpc.FileProcessorRpcClient grpcClient) : ControllerBase
 {
     [HttpPost]
     [RequestSizeLimit(100_000_000)]
@@ -153,5 +158,45 @@ public class FilesController(AppDbContext db, FileStorage storage) : ControllerB
 
         var stream = storage.OpenRead(job.ResultPath);
         return File(stream, job.ResultContentType ?? "application/octet-stream", job.ResultName ?? "result");
+    }
+
+    [HttpGet("{id:guid}/inspect")]
+    public async Task<IActionResult> Inspect(Guid id, CancellationToken ct)
+    {
+        var file = await db.Files.FirstOrDefaultAsync(f => f.Id == id, ct);
+        if (file is null)
+            return NotFound(new { error = "Khong tim thay tep." });
+
+        try
+        {
+            var reply = await grpcClient.InspectFileAsync(
+                new InspectRequest { StoragePath = file.StoragePath },
+                cancellationToken: ct);
+
+            return Ok(new
+            {
+                source = "grpc",
+                reply.Exists,
+                reply.SizeBytes,
+                reply.IsImage,
+                reply.Width,
+                reply.Height,
+                reply.Format
+            });
+        }
+        catch
+        {
+            var info = await processor.InspectAsync(file.StoragePath, ct);
+            return Ok(new
+            {
+                source = "local-fallback",
+                info.Exists,
+                info.SizeBytes,
+                info.IsImage,
+                info.Width,
+                info.Height,
+                info.Format
+            });
+        }
     }
 }
