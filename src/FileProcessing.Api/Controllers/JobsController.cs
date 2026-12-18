@@ -2,6 +2,7 @@ using System.Text.Json;
 using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
 using FileProcessing.Shared.Grpc;
+using FileProcessing.Shared.Messaging;
 using FileProcessing.Shared.Models;
 using FileProcessing.Shared.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,9 @@ public class JobsController(
     FileStorage storage,
     FileProcessor processor,
     JobNotifier notifier,
-    FileProcessorRpc.FileProcessorRpcClient grpcClient) : ControllerBase
+    FileProcessorRpc.FileProcessorRpcClient grpcClient,
+    RabbitMqClient mqClient,
+    IConfiguration config) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateJobRequest req, CancellationToken ct)
@@ -58,7 +61,22 @@ public class JobsController(
             }
             catch
             {
-                // Fallback xu ly cuc bo neu Worker gRPC chua chay
+                await ProcessLocallyAsync(job, file, ct);
+                return Ok(ToDto(job, file.OriginalName));
+            }
+        }
+
+        var mqEnabled = config.GetValue("RabbitMq:Enabled", true);
+        if (mqEnabled)
+        {
+            try
+            {
+                await mqClient.PublishJobAsync(new JobQueueMessage(job.Id), ct);
+                return Accepted($"/jobs/{job.Id}", ToDto(job, file.OriginalName));
+            }
+            catch
+            {
+                // Fallback xu ly cuc bo neu RabbitMQ chua khoi dong
             }
         }
 

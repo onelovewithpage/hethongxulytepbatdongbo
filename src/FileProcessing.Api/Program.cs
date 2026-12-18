@@ -3,6 +3,7 @@ using FileProcessing.Api.GraphQL;
 using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
 using FileProcessing.Shared.Grpc;
+using FileProcessing.Shared.Messaging;
 using FileProcessing.Shared.Services;
 using Grpc.Net.Client;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,10 @@ builder.Services.AddSingleton<JobNotifier>();
 
 var grpcAddr = builder.Configuration["Grpc:WorkerAddress"] ?? "http://localhost:5001";
 builder.Services.AddSingleton(_ => new FileProcessorRpc.FileProcessorRpcClient(GrpcChannel.ForAddress(grpcAddr)));
+
+var mqSettings = builder.Configuration.GetSection("RabbitMq").Get<RabbitMqSettings>() ?? new RabbitMqSettings();
+builder.Services.AddSingleton(mqSettings);
+builder.Services.AddSingleton<RabbitMqClient>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

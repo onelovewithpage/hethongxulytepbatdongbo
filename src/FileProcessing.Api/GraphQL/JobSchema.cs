@@ -1,5 +1,6 @@
 using FileProcessing.Api.Realtime;
 using FileProcessing.Shared.Data;
+using FileProcessing.Shared.Messaging;
 using FileProcessing.Shared.Models;
 using FileProcessing.Shared.Services;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,8 @@ public class JobMutation
         [Service] AppDbContext db,
         [Service] FileProcessor processor,
         [Service] JobNotifier notifier,
+        [Service] RabbitMqClient mqClient,
+        [Service] IConfiguration config,
         Guid fileId,
         OperationType operationType,
         ExecutionMode executionMode = ExecutionMode.AsyncQueue,
@@ -91,6 +94,19 @@ public class JobMutation
         await db.SaveChangesAsync(ct);
 
         notifier.Publish(new JobUpdateMessage(job.Id, job.FileId, "job.created", job.Status.ToString(), 0, "Tao job qua GraphQL", null, DateTime.UtcNow));
+
+        if (executionMode == ExecutionMode.AsyncQueue && config.GetValue("RabbitMq:Enabled", true))
+        {
+            try
+            {
+                await mqClient.PublishJobAsync(new JobQueueMessage(job.Id), ct);
+                return job;
+            }
+            catch
+            {
+                // Fallback xu ly cuc bo neu RabbitMQ chua chay
+            }
+        }
 
         try
         {
@@ -124,6 +140,8 @@ public class JobMutation
 
     public async Task<JobItem> RetryJob(
         [Service] AppDbContext db,
+        [Service] RabbitMqClient mqClient,
+        [Service] IConfiguration config,
         Guid id,
         CancellationToken ct = default)
     {
@@ -135,6 +153,9 @@ public class JobMutation
         job.ErrorMessage = null;
         job.RetryCount += 1;
         await db.SaveChangesAsync(ct);
+
+        if (config.GetValue("RabbitMq:Enabled", true))
+            await mqClient.PublishJobAsync(new JobQueueMessage(job.Id, job.RetryCount), ct);
 
         return job;
     }
