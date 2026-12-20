@@ -1,4 +1,5 @@
 using FileProcessing.Shared.Data;
+using FileProcessing.Shared.Messaging;
 using FileProcessing.Shared.Services;
 using FileProcessing.Worker;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -21,6 +22,12 @@ builder.Services.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(connStr));
 var storageRoot = builder.Configuration["Storage:RootPath"] ?? "../../storage";
 builder.Services.AddSingleton(new FileStorage(storageRoot));
 builder.Services.AddSingleton<FileProcessor>();
+
+var mqSettings = builder.Configuration.GetSection("RabbitMq").Get<RabbitMqSettings>() ?? new RabbitMqSettings();
+builder.Services.AddSingleton(mqSettings);
+builder.Services.AddSingleton<RabbitMqClient>();
+builder.Services.AddHostedService<JobConsumerWorker>();
+
 builder.Services.AddGrpc();
 
 var app = builder.Build();
