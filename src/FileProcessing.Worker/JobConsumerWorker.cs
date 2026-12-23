@@ -82,11 +82,13 @@ public class JobConsumerWorker(
             job.Progress = 10;
             job.StartedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
+            await TryPublishEventAsync(new JobEventMessage(job.Id, job.FileId, "job.started", "Processing", 10, "Worker", "Bat dau xu ly tep", null, DateTime.UtcNow), ct);
 
-            var result = await processor.ProcessAsync(job.File, job.OperationType, job.ParametersJson, async (pct, _) =>
+            var result = await processor.ProcessAsync(job.File, job.OperationType, job.ParametersJson, async (pct, text) =>
             {
                 job.Progress = pct;
                 await db.SaveChangesAsync(ct);
+                await TryPublishEventAsync(new JobEventMessage(job.Id, job.FileId, "job.progress", "Processing", pct, "Worker", text, null, DateTime.UtcNow), ct);
             }, ct);
 
             job.Status = JobStatus.Completed;
@@ -97,6 +99,9 @@ public class JobConsumerWorker(
             job.ResultSizeBytes = result.SizeBytes;
             job.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
+
+            var resultUrl = $"/files/{job.FileId}/result?jobId={job.Id}";
+            await TryPublishEventAsync(new JobEventMessage(job.Id, job.FileId, "job.completed", "Completed", 100, "Worker", $"Hoan thanh: {result.ResultName}", resultUrl, DateTime.UtcNow), ct);
 
             await channel.BasicAckAsync(ea.DeliveryTag, false, ct);
             logger.LogInformation("Hoan thanh job {JobId} -> {Result}", job.Id, result.ResultName);
@@ -111,6 +116,7 @@ public class JobConsumerWorker(
                 job.Status = JobStatus.Pending;
                 await db.SaveChangesAsync(ct);
 
+                await TryPublishEventAsync(new JobEventMessage(job.Id, job.FileId, "job.retry", "Pending", 0, "Worker", $"Thu lai lan {job.RetryCount}: {ex.Message}", null, DateTime.UtcNow), ct);
                 await mqClient.PublishJobAsync(new JobQueueMessage(job.Id, msg.Attempt + 1), ct);
                 await channel.BasicAckAsync(ea.DeliveryTag, false, ct);
             }
@@ -122,9 +128,23 @@ public class JobConsumerWorker(
                 job.CompletedAt = DateTime.UtcNow;
                 await db.SaveChangesAsync(ct);
 
+                await TryPublishEventAsync(new JobEventMessage(job.Id, job.FileId, "job.failed", "Failed", job.Progress, "Worker", ex.Message, null, DateTime.UtcNow), ct);
+
                 // Khong requeue de RabbitMQ day sang Dead-Letter Queue
                 await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false, ct);
             }
+        }
+    }
+
+    private async Task TryPublishEventAsync(JobEventMessage ev, CancellationToken ct)
+    {
+        try
+        {
+            await mqClient.PublishEventAsync(ev, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("Khong gui duoc event {Type}: {Msg}", ev.EventType, ex.Message);
         }
     }
 }

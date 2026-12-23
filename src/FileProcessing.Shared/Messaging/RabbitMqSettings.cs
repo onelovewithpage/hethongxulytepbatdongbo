@@ -15,3 +15,14 @@ public class RabbitMqSettings
 }
 
 public record JobQueueMessage(Guid JobId, int Attempt = 0);
+
+public record JobEventMessage(
+    Guid JobId,
+    Guid FileId,
+    string EventType,
+    string Status,
+    int Progress,
+    string Source,
+    string Message,
+    string? ResultUrl,
+    DateTime Timestamp);

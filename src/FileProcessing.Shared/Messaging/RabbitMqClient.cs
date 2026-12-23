@@ -74,6 +74,24 @@ public class RabbitMqClient(RabbitMqSettings settings) : IAsyncDisposable
             cancellationToken: ct);
     }
 
+    public async Task PublishEventAsync(JobEventMessage ev, CancellationToken ct = default)
+    {
+        var conn = await GetConnectionAsync(ct);
+        await using var ch = await conn.CreateChannelAsync(cancellationToken: ct);
+        await EnsureTopologyAsync(ch, ct);
+
+        var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(ev));
+        var props = new BasicProperties { ContentType = "application/json" };
+
+        await ch.BasicPublishAsync(
+            exchange: settings.EventsExchange,
+            routingKey: ev.EventType,
+            mandatory: false,
+            basicProperties: props,
+            body: body,
+            cancellationToken: ct);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_connection is not null)

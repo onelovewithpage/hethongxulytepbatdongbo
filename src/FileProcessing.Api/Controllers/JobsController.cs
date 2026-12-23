@@ -71,6 +71,7 @@ public class JobsController(
         {
             try
             {
+                await mqClient.PublishEventAsync(new JobEventMessage(job.Id, job.FileId, "job.created", "Pending", 0, "FileApi", "Da dua job vao hang doi RabbitMQ", null, DateTime.UtcNow), ct);
                 await mqClient.PublishJobAsync(new JobQueueMessage(job.Id), ct);
                 return Accepted($"/jobs/{job.Id}", ToDto(job, file.OriginalName));
             }
