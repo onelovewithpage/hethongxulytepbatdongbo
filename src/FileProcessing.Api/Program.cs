@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using FileProcessing.Api.GraphQL;
 using FileProcessing.Api.Realtime;
+using FileProcessing.Api.Services;
 using FileProcessing.Shared.Data;
 using FileProcessing.Shared.Grpc;
 using FileProcessing.Shared.Messaging;
@@ -26,6 +27,7 @@ builder.Services.AddSingleton(_ => new FileProcessorRpc.FileProcessorRpcClient(G
 var mqSettings = builder.Configuration.GetSection("RabbitMq").Get<RabbitMqSettings>() ?? new RabbitMqSettings();
 builder.Services.AddSingleton(mqSettings);
 builder.Services.AddSingleton<RabbitMqClient>();
+builder.Services.AddHostedService<EventListenerService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
