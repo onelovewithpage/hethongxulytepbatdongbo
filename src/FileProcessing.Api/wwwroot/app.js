@@ -184,7 +184,19 @@ function connectWebSocket() {
     wsStatus.textContent = 'WS: Da ket noi';
   };
 
-  ws.onmessage = () => {
+  ws.onmessage = (evt) => {
+    try {
+      const msg = JSON.parse(evt.data);
+      const log = document.getElementById('eventLog');
+      if (log) {
+        const li = document.createElement('li');
+        li.className = 'list-group-item py-1';
+        const time = new Date(msg.timestamp || Date.now()).toLocaleTimeString();
+        li.textContent = `[${time}] ${msg.eventType} | job=${String(msg.jobId).slice(0, 8)} | ${msg.status} (${msg.progress}%) - ${msg.message}`;
+        log.prepend(li);
+        while (log.children.length > 30) log.removeChild(log.lastChild);
+      }
+    } catch {}
     loadJobs();
     loadFiles();
   };

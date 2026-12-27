@@ -27,6 +27,7 @@ var mqSettings = builder.Configuration.GetSection("RabbitMq").Get<RabbitMqSettin
 builder.Services.AddSingleton(mqSettings);
 builder.Services.AddSingleton<RabbitMqClient>();
 builder.Services.AddHostedService<JobConsumerWorker>();
+builder.Services.AddHostedService<AuditSubscriberWorker>();
 
 builder.Services.AddGrpc();
 
