@@ -31,5 +31,54 @@ services:
       timeout: 5s
       retries: 10
 
+  file-worker:
+    build:
+      context: .
+      dockerfile: src/FileProcessing.Worker/Dockerfile
+    container_name: fp_worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=file_processing;Username=postgres;Password=postgres_password"
+      Storage__RootPath: "/app/storage"
+      Grpc__Port: "5001"
+      RabbitMq__Host: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "guest"
+      RabbitMq__Password: "guest"
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./storage:/app/storage
+
+  file-api:
+    build:
+      context: .
+      dockerfile: src/FileProcessing.Api/Dockerfile
+    container_name: fp_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      file-worker:
+        condition: service_started
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=file_processing;Username=postgres;Password=postgres_password"
+      Storage__RootPath: "/app/storage"
+      Grpc__WorkerAddress: "http://file-worker:5001"
+      RabbitMq__Enabled: "true"
+      RabbitMq__Host: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "guest"
+      RabbitMq__Password: "guest"
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./storage:/app/storage
+
 volumes:
   pg_data:
